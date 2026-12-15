@@ -86,8 +86,8 @@ table.grid td.f{font-family:var(--serif);font-size:16.5px}
   <footer>
     <span id="count">слов в словаре</span> · ударения выверены по большому словарю<br>
     Если слово не разобрано — скажу прямо, а не угадаю.<br>
-    <a class="dl" href="reshatel-russkiy-1.3.0.zip" download>Скачать приложение архивом (zip)</a><br>
-    <span class="ver">Версия 1.3.0 · 15.12.2026</span>
+    <a class="dl" href="reshatel-russkiy-1.3.2.zip" download>Скачать приложение архивом (zip)</a><br>
+    <span class="ver">Версия 1.3.2 · 15.12.2026</span>
   </footer>
   </div>
 
@@ -883,6 +883,18 @@ function ruStems(cb){
   /* Предлог перед словом. Заодно ловим случай «на крыше избушк..»: если прямо перед
      пропуском стоит другое существительное, это зависимое слово, и падеж у него
      родительный — «на крыше избушки», «на опушке рощи». */
+  /* существительное ли это слово: обычное — по словарю, с пропуском —
+     по основе (списки OpenCorpora и правило). Нужно, чтобы «на макушк.. яблон..»
+     понималось как «яблоня зависит от макушки», то есть Р.п. */
+  function isNounToken(raw){
+    var w=ny(String(raw).replace(/[^А-Яа-яЁё-]/g,''));
+    if(!w) return false;
+    var rec=FW(w);
+    if(rec && rec.pos==='NOUN') return true;
+    if(/\.{2,}$/.test(String(raw))) return typesOf(w).length>0;
+    return false;
+  }
+
   function prepBefore(tokens, idx){
     var seenNoun=0;
     for(var i=idx-1;i>=0 && i>=idx-6;i--){
@@ -893,8 +905,7 @@ function ruStems(cb){
       if(!w) continue;
       if(PREP[w]) return {prep:w, dep:seenNoun>0};
       if(SKIP[w]) continue;
-      var rec=FW(w.replace(/\.+$/,''));
-      if(rec && rec.pos==='NOUN') seenNoun++;
+      if(isNounToken(raw)) seenNoun++;
     }
     return {prep:null, dep:seenNoun>0};
   }
@@ -946,8 +957,10 @@ function ruStems(cb){
     return null;
   }
 
+  /* Делим на фразы по . ! ? ; — но «..» это пропуск буквы, а не конец фразы:
+     «на макушк.. яблон..» должно остаться одной фразой, иначе теряется предлог. */
   function splitSentence(txt){
-    return txt.replace(/([.!?;])(\s+)/g,'$1\u0001').split('\u0001')
+    return txt.replace(/(?<!\.)([.!?;])(?!\.)(\s+)/g,'$1\u0001').split('\u0001')
       .map(function(p){ return p.trim(); }).filter(Boolean);
   }
 
